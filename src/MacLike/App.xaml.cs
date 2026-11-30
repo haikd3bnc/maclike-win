@@ -50,7 +50,7 @@ namespace MacLike
             DispatcherUnhandledException += (s, ex) =>
             {
                 ex.Handled = true;
-                try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "maclike-error.log"), DateTime.Now + " " + ex.Exception + "\n"); } catch { }
+                Log(ex.Exception);
             };
 
             Config.Load();
@@ -155,10 +155,22 @@ namespace MacLike
             menu.Items.Add("Spotlight (" + Config.Current.SpotlightHotkey + ")", null, (s, e) => ToggleSpotlight());
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add("Tạm hiện lại taskbar Windows", null, (s, e) => Native.SetTaskbarVisible(true));
+            menu.Items.Add("Xem nhật ký lỗi", null, (s, e) =>
+            {
+                if (File.Exists(LogPath)) RunningApps.Launch("notepad.exe", "\"" + LogPath + "\"");
+                else MessageBox.Show("Chưa có lỗi nào được ghi lại.", "MacLike");
+            });
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add("Thoát MacLike", null, (s, e) => ExitApp());
             _tray.ContextMenuStrip = menu;
             _tray.DoubleClick += (s, e) => ShowSettings();
+        }
+
+        public static string LogPath => Path.Combine(Path.GetTempPath(), "maclike-error.log");
+
+        public static void Log(Exception ex)
+        {
+            try { File.AppendAllText(LogPath, DateTime.Now + " " + ex + "\n\n"); } catch { }
         }
 
         public void ToggleSpotlight()

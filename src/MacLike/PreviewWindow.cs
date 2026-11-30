@@ -73,7 +73,7 @@ namespace MacLike
                 _hwnd = new WindowInteropHelper(this).Handle;
                 Native.MakeToolWindow(_hwnd, noActivate: true);
             };
-            SizeChanged += (s, e) => { ApplyRegion(); UpdateThumbs(); };
+            // Không gọi SetWindowRgn trong SizeChanged: nó gây WM_WINDOWPOSCHANGED -> SizeChanged -> ... (vòng lặp treo máy)
             Closed += (s, e) => ClearThumbs();
         }
 
@@ -132,7 +132,11 @@ namespace MacLike
             if (!IsVisible) Show();
             UpdateLayout();
             Reposition();
-            Dispatcher.BeginInvoke(new Action(() => { ApplyRegion(); UpdateThumbs(); }), DispatcherPriority.Loaded);
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                try { ApplyRegion(); UpdateThumbs(); }
+                catch (Exception ex) { App.Log(ex); }
+            }), DispatcherPriority.Background);
         }
 
         private FrameworkElement BuildCard(Card card, double tw, double th, Brush fg, bool dark)
@@ -212,13 +216,20 @@ namespace MacLike
             Top = Math.Max(MenuBarWindow.BarHeight + 4, _anchor.Y - h);
         }
 
+        private int _rgnW, _rgnH;
+        private bool _inRegion;
+
         private void ApplyRegion()
         {
-            if (_hwnd == IntPtr.Zero || ActualWidth <= 0) return;
+            if (_inRegion || _hwnd == IntPtr.Zero || ActualWidth <= 0) return;
             var dpi = VisualTreeHelper.GetDpi(this);
-            int w = (int)Math.Ceiling(ActualWidth * dpi.DpiScaleX), h = (int)Math.Ceiling(ActualHeight * dpi.DpiScaleY);
+            int w = (int)Math.Round(ActualWidth * dpi.DpiScaleX), h = (int)Math.Round(ActualHeight * dpi.DpiScaleY);
+            if (w == _rgnW && h == _rgnH) return;   // chỉ đặt lại khi kích thước thật sự đổi
+            _rgnW = w; _rgnH = h;
             int r = (int)(24 * dpi.DpiScaleX);
-            SetWindowRgn(_hwnd, CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r), true);
+            _inRegion = true;
+            try { SetWindowRgn(_hwnd, CreateRoundRectRgn(0, 0, w + 1, h + 1, r, r), false); }
+            finally { _inRegion = false; }
         }
 
         private void UpdateThumbs()
@@ -259,6 +270,7 @@ namespace MacLike
         public void HidePreview()
         {
             CurrentKey = null;
+            _rgnW = _rgnH = 0;
             ClearThumbs();
             Hide();
         }

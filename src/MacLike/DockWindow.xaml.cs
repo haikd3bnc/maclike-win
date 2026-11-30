@@ -42,6 +42,7 @@ namespace MacLike
         private bool _hiddenByAutoHide;
         private bool _fullscreen;
         private ContextMenu _openMenu;
+        private double _baseWidth;
 
         // Xem trước cửa sổ khi rê chuột
         private PreviewWindow _preview;
@@ -72,7 +73,7 @@ namespace MacLike
             };
             Closed += (s, e) => { _appBar?.Unregister(); _refresh.Stop(); _autoHide.Stop(); _preview?.Close(); };
 
-            _previewShowTimer.Tick += (s, e) => { _previewShowTimer.Stop(); ShowPreview(); };
+            _previewShowTimer.Tick += (s, e) => { _previewShowTimer.Stop(); SafeShowPreview(); };
             _previewHideTimer.Tick += (s, e) =>
             {
                 _previewHideTimer.Stop();
@@ -85,6 +86,8 @@ namespace MacLike
 
             Root.MouseMove += (s, e) => Magnify(e.GetPosition(Root).X, e.GetPosition(Root).Y);
             Root.MouseLeave += (s, e) => ResetMagnify();
+            // Nền dock nới rộng theo icon đang phóng to (như macOS)
+            IconsPanel.SizeChanged += (s, e) => DockBg.Width = Math.Max(_baseWidth, IconsPanel.ActualWidth) + 16;
             Drop += OnDrop;
             DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None; e.Handled = true; };
         }
@@ -175,6 +178,7 @@ namespace MacLike
                 x += Size + ItemPad;
                 IconsPanel.Children.Add(e.Visual);
             }
+            _baseWidth = x;
             DockBg.Width = x + 16;
             DockBg.Height = Size + 16;
             ResetMagnify();
@@ -246,7 +250,7 @@ namespace MacLike
             if (mouseY < bandTop) { ResetMagnify(); return; }
 
             // Toạ độ chuột so với dải icon chưa phóng to (dải luôn căn giữa)
-            double baseWidth = DockBg.Width - 16;
+            double baseWidth = _baseWidth;
             double baseLeft = (Root.ActualWidth - baseWidth) / 2;
             double x = mouseX - baseLeft;
 
@@ -296,7 +300,7 @@ namespace MacLike
                 return;
             }
             // Khung đang mở (rê từ icon này sang icon khác) -> đổi ngay, không chờ
-            if (_preview?.IsVisible == true) { _previewShowTimer.Stop(); ShowPreview(); }
+            if (_preview?.IsVisible == true) { _previewShowTimer.Stop(); SafeShowPreview(); }
             else _previewShowTimer.Start();
         }
 
@@ -305,6 +309,16 @@ namespace MacLike
             if (_hoverEntry == e) _hoverEntry = null;
             _previewShowTimer.Stop();
             _previewHideTimer.Start();
+        }
+
+        private void SafeShowPreview()
+        {
+            try { ShowPreview(); }
+            catch (Exception ex)
+            {
+                App.Log(ex);
+                try { _preview?.HidePreview(); } catch { }
+            }
         }
 
         private void ShowPreview()
