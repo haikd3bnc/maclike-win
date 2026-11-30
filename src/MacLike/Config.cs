@@ -35,10 +35,6 @@ namespace MacLike
         public bool SpotlightEnabled { get; set; } = true;
         public string SpotlightHotkey { get; set; } = "Alt+Space";
 
-        // Nút đỏ-vàng-xanh
-        public bool TrafficLights { get; set; } = true;
-        public List<string> TrafficLightsExclude { get; set; } = new();
-
         // Hệ thống
         public bool HideWindowsTaskbar { get; set; } = true;
         public bool DarkMode { get; set; } = false;

@@ -15,7 +15,7 @@ Biến Windows 10 thành giao diện giống macOS: Dock, thanh menu trên cùng
 | **Dock** | Icon phóng to khi rê chuột, chấm báo app đang mở, nảy khi mở app, kéo thả để ghim, chuột phải để gỡ/dời/thoát, Thùng rác, tự ẩn, tự ẩn khi chơi game/xem phim toàn màn hình |
 | **Thanh menu** | Nền kính mờ, menu hệ thống (Ngủ/Khởi động lại/Tắt máy/Khoá), tên app đang dùng, menu Tệp/Sửa/Cửa sổ thao tác trên app đó, pin, Wi‑Fi, âm lượng (lăn chuột), Trung tâm điều khiển, đồng hồ tiếng Việt |
 | **Spotlight** (`Alt+Space`) | Tìm app, trang Cài đặt, thư mục, file (Desktop/Tài liệu/Tải về); gõ không dấu vẫn ra; tính nhanh `12*3+5`; tìm trên web |
-| **Tinh chỉnh hệ thống** | Ẩn taskbar Windows, chế độ sáng/tối, màu nhấn xanh macOS, hình nền kiểu macOS, làm mượt phông chữ, bộ con trỏ chuột, tự khởi động |
+| **Tinh chỉnh hệ thống** | Ẩn taskbar Windows, chế độ sáng/tối, màu nhấn xanh macOS, hình nền kiểu macOS, làm mượt phông chữ, con trỏ chuột macOS (đen/trắng, 3 cỡ), tự khởi động |
 
 ## Gỡ cài đặt
 
@@ -48,6 +48,6 @@ src/MacLike/
 installer/MacLike.iss    Script bộ cài
 ```
 
-## Giới hạn
+## Ghi công
 
-Nút đỏ‑vàng‑xanh trên thanh tiêu đề của mọi cửa sổ cần vá `uxtheme.dll`/cài theme bên thứ ba nên MacLike cố ý không làm, để giữ máy ổn định.
+Bộ con trỏ chuột macOS lấy từ dự án mã nguồn mở [ful1e5/apple_cursor](https://github.com/ful1e5/apple_cursor) (giấy phép GPL‑3.0), được tải về khi build và đặt trong thư mục `Cursors` kèm giấy phép gốc.

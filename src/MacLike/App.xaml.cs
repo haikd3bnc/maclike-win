@@ -22,7 +22,6 @@ namespace MacLike
         public MenuBarWindow MenuBar { get; private set; }
         public SpotlightWindow Spotlight { get; private set; }
         private SettingsWindow _settings;
-        private TrafficLightsWindow _lights;
 
         public static App Instance => (App)Current;
         public static string AppDir => AppContext.BaseDirectory;
@@ -34,6 +33,7 @@ namespace MacLike
             {
                 // Dùng khi gỡ cài đặt: hiện lại taskbar Windows rồi thoát
                 try { SystemTweaks.ApplyTaskbar(false); } catch { }
+                try { if (SystemTweaks.UsingMacLikeCursors()) SystemTweaks.ResetCursors(); } catch { }
                 Shutdown();
                 return;
             }
@@ -82,9 +82,6 @@ namespace MacLike
 
             Spotlight ??= new SpotlightWindow();
             RegisterSpotlightHotkey();
-
-            if (c.TrafficLights && _lights == null) { _lights = new TrafficLightsWindow(); _lights.Show(); }
-            else if (!c.TrafficLights && _lights != null) { _lights.Close(); _lights = null; }
 
             if (c.HideWindowsTaskbar || _taskbarHidden) SystemTweaks.ApplyTaskbar(c.HideWindowsTaskbar);
             _taskbarHidden = c.HideWindowsTaskbar;

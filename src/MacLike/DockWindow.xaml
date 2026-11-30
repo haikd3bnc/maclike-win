@@ -8,13 +8,12 @@
         <Grid.RenderTransform>
             <TranslateTransform x:Name="SlideTransform"/>
         </Grid.RenderTransform>
+        <!-- Bóng đổ giả (không dùng DropShadowEffect vì rất nặng với cửa sổ trong suốt) -->
+        <Border x:Name="DockShadow" VerticalAlignment="Bottom" HorizontalAlignment="Center" CornerRadius="19"
+                Margin="0,0,0,5" Background="#1A000000"/>
         <!-- Nền dock -->
         <Border x:Name="DockBg" VerticalAlignment="Bottom" HorizontalAlignment="Center" CornerRadius="18"
-                BorderThickness="0.5" Margin="0,0,0,6">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="20" ShadowDepth="2" Opacity="0.25"/>
-            </Border.Effect>
-        </Border>
+                BorderThickness="0.5" Margin="0,0,0,6"/>
         <!-- Các biểu tượng -->
         <StackPanel x:Name="IconsPanel" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Center"
                     Margin="0,0,0,10" Background="Transparent"/>

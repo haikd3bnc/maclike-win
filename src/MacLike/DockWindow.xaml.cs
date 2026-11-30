@@ -30,7 +30,8 @@ namespace MacLike
             public FrameworkElement Visual;
             public Image Img;
             public Ellipse Dot;
-            public double BaseCenter;   // tâm khi chưa phóng to (tính từ trái của dải icon)
+            public double BaseCenter;
+            public double Target;   // tâm khi chưa phóng to (tính từ trái của dải icon)
         }
 
         private readonly List<Entry> _entries = new();
@@ -87,7 +88,11 @@ namespace MacLike
             Root.MouseMove += (s, e) => Magnify(e.GetPosition(Root).X, e.GetPosition(Root).Y);
             Root.MouseLeave += (s, e) => ResetMagnify();
             // Nền dock nới rộng theo icon đang phóng to (như macOS)
-            IconsPanel.SizeChanged += (s, e) => DockBg.Width = Math.Max(_baseWidth, IconsPanel.ActualWidth) + 16;
+            IconsPanel.SizeChanged += (s, e) =>
+            {
+                DockBg.Width = Math.Max(_baseWidth, IconsPanel.ActualWidth) + 16;
+                DockShadow.Width = DockBg.Width + 2;
+            };
             Drop += OnDrop;
             DragOver += (s, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None; e.Handled = true; };
         }
@@ -181,7 +186,10 @@ namespace MacLike
             _baseWidth = x;
             DockBg.Width = x + 16;
             DockBg.Height = Size + 16;
-            ResetMagnify();
+            DockShadow.Width = DockBg.Width + 2;
+            DockShadow.Height = DockBg.Height + 2;
+            ResetMagnify(instant: true);
+            Reposition();
         }
 
         private void AddSeparator()
@@ -200,12 +208,11 @@ namespace MacLike
         {
             var img = new Image
             {
-                Source = IconCache.Get(e.IsTrash ? TrashId : e.Path, 256),
+                Source = IconCache.Get(e.IsTrash ? TrashId : e.Path, 128),
                 Width = Size, Height = Size, Stretch = Stretch.Uniform,
                 RenderTransformOrigin = new Point(0.5, 1),
                 RenderTransform = new TranslateTransform()
             };
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
 
             var dot = new Ellipse
             {
@@ -242,31 +249,69 @@ namespace MacLike
 
         // ================== Hiệu ứng phóng to ==================
 
+        // Hiệu ứng phóng to mượt: chuột chỉ đặt "kích thước đích", mỗi khung hình (60fps)
+        // kích thước hiện tại tiến dần tới đích -> chuyển động êm, kể cả khi rời chuột.
+        private bool _animating;
+        private double _mouseX = double.NaN;
+
         private void Magnify(double mouseX, double mouseY)
         {
             if (MaxScale <= 1.01) return;
-            // Chỉ phóng khi chuột ở vùng dock
             double bandTop = Root.ActualHeight - (Size * MaxScale + 30);
-            if (mouseY < bandTop) { ResetMagnify(); return; }
+            _mouseX = mouseY < bandTop ? double.NaN : mouseX;
+            StartAnimation();
+        }
 
-            // Toạ độ chuột so với dải icon chưa phóng to (dải luôn căn giữa)
-            double baseWidth = _baseWidth;
-            double baseLeft = (Root.ActualWidth - baseWidth) / 2;
-            double x = mouseX - baseLeft;
-
+        private void ComputeTargets()
+        {
+            double baseLeft = (Root.ActualWidth - _baseWidth) / 2;
             double range = (Size + ItemPad) * 2.6;
             foreach (var e in _entries)
             {
-                double d = Math.Abs(x - e.BaseCenter);
-                double t = d >= range ? 0 : (Math.Cos(d / range * Math.PI) + 1) / 2;
-                double s = Size * (1 + (MaxScale - 1) * t);
-                e.Img.Width = s;
-                e.Img.Height = s;
+                double t = 0;
+                if (!double.IsNaN(_mouseX))
+                {
+                    double d = Math.Abs(_mouseX - baseLeft - e.BaseCenter);
+                    t = d >= range ? 0 : (Math.Cos(d / range * Math.PI) + 1) / 2;
+                }
+                e.Target = Size * (1 + (MaxScale - 1) * t);
             }
         }
 
-        private void ResetMagnify()
+        private void StartAnimation()
         {
+            if (_animating) return;
+            _animating = true;
+            RenderOptions.SetBitmapScalingMode(IconsPanel, BitmapScalingMode.Linear); // nhanh khi đang chuyển động
+            CompositionTarget.Rendering += OnFrame;
+        }
+
+        private void OnFrame(object sender, EventArgs args)
+        {
+            ComputeTargets();
+            bool settled = true;
+            foreach (var e in _entries)
+            {
+                if (e.Img == null) continue;
+                double cur = e.Img.Width;
+                double next = cur + (e.Target - cur) * 0.32;
+                if (Math.Abs(e.Target - next) < 0.4) next = e.Target;
+                else settled = false;
+                if (next != cur) { e.Img.Width = next; e.Img.Height = next; }
+            }
+            if (settled)
+            {
+                CompositionTarget.Rendering -= OnFrame;
+                _animating = false;
+                RenderOptions.SetBitmapScalingMode(IconsPanel, BitmapScalingMode.HighQuality); // nét khi đứng yên
+            }
+        }
+
+        /// <summary>Thu nhỏ về bình thường. instant=true dùng khi dựng lại / ẩn dock.</summary>
+        private void ResetMagnify(bool instant = false)
+        {
+            _mouseX = double.NaN;
+            if (!instant) { StartAnimation(); return; }
             foreach (var e in _entries)
             {
                 if (e.Img == null) continue;
@@ -467,11 +512,18 @@ namespace MacLike
 
         // ================== Vị trí & tự ẩn ==================
 
+        /// <summary>
+        /// Cửa sổ dock chỉ rộng vừa đủ (dải icon + chỗ phình khi phóng to) thay vì cả màn hình:
+        /// cửa sổ trong suốt vẽ bằng CPU nên càng nhỏ càng mượt.
+        /// </summary>
         private void Reposition()
         {
-            Width = SystemParameters.PrimaryScreenWidth;
+            double screenW = SystemParameters.PrimaryScreenWidth;
+            double grow = Size * (Math.Max(MaxScale, 1.0) - 1) * 3.2;
+            double w = Math.Min(screenW, _baseWidth + 16 + grow + 60);
+            Width = w;
             Height = Size * Math.Max(MaxScale, 1.0) + 40;
-            Left = 0;
+            Left = (screenW - w) / 2;
             Top = SystemParameters.PrimaryScreenHeight - Height;
         }
 

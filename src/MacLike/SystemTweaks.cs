@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Microsoft.Win32;
 
 namespace MacLike
@@ -84,36 +86,106 @@ namespace MacLike
             k.SetValue("MinAnimate", on ? "1" : "0");
         }
 
-        /// <summary>Đặt bộ con trỏ chuột (nếu có thư mục cursor kiểu mac do người dùng cung cấp).</summary>
-        public static bool ApplyCursorFolder(string folder)
+        // Tên giá trị registry -> các từ khoá trong tên file (thứ tự quan trọng: "handwriting" trước "hand")
+        private static readonly (string Reg, string[] Keys)[] CursorMap =
+        {
+            ("NWPen", new[] { "handwriting", "pen" }),
+            ("Hand", new[] { "link", "pointinghand", "hand" }),
+            ("AppStarting", new[] { "work", "progress", "appstarting", "halfbusy" }),
+            ("Wait", new[] { "busy", "wait" }),
+            ("Help", new[] { "help" }),
+            ("Crosshair", new[] { "cross", "precision" }),
+            ("IBeam", new[] { "text", "beam" }),
+            ("No", new[] { "unavailable", "unavailiable", "notallowed", "no" }),
+            ("SizeNS", new[] { "vert", "sizens", "ns" }),
+            ("SizeWE", new[] { "horz", "horizontal", "sizewe", "ew" }),
+            ("SizeNWSE", new[] { "dgn1", "diagonal1", "nwse" }),
+            ("SizeNESW", new[] { "dgn2", "diagonal2", "nesw" }),
+            ("SizeAll", new[] { "move", "sizeall" }),
+            ("UpArrow", new[] { "alternate", "uparrow", "up" }),
+            ("Person", new[] { "person" }),
+            ("Pin", new[] { "pin" }),
+            ("Arrow", new[] { "pointer", "arrow", "normal", "default" }),
+        };
+
+        private static readonly string[] AllCursorRegs =
+            { "Arrow", "Help", "AppStarting", "Wait", "Crosshair", "IBeam", "NWPen", "No", "SizeNS", "SizeWE",
+              "SizeNWSE", "SizeNESW", "SizeAll", "UpArrow", "Hand", "Person", "Pin" };
+
+        public static string CursorsRoot => Path.Combine(App.AppDir, "Cursors");
+
+        /// <summary>Áp dụng bộ con trỏ macOS đi kèm. style: "macOS" (đen) / "macOS-White"; size: Regular / Large / Extra-Large.</summary>
+        public static bool ApplyBundledCursors(string style, string size)
+        {
+            string root = Path.Combine(CursorsRoot, style);
+            if (!Directory.Exists(root)) return false;
+            // Tìm thư mục con theo cỡ, nếu không có thì dùng thư mục có nhiều file .cur nhất
+            var dirs = Directory.GetDirectories(root, "*", SearchOption.AllDirectories).Append(root)
+                .Where(d => Directory.GetFiles(d).Any(f => f.EndsWith(".cur", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".ani", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            if (dirs.Count == 0) return false;
+            string pick = dirs.FirstOrDefault(d => Normalize(Path.GetFileName(d)) == Normalize(size))
+                          ?? dirs.FirstOrDefault(d => Normalize(Path.GetFileName(d)).Contains("regular"))
+                          ?? dirs.OrderByDescending(d => Directory.GetFiles(d).Length).First();
+            return ApplyCursorFolder(pick, "MacLike " + style);
+        }
+
+        private static string Normalize(string s) => new string((s ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+
+        /// <summary>Đặt bộ con trỏ từ một thư mục chứa file .cur/.ani (nhận diện theo tên file).</summary>
+        public static bool ApplyCursorFolder(string folder, string schemeName = "MacLike")
         {
             if (!Directory.Exists(folder)) return false;
-            string[,] map =
+            var files = Directory.GetFiles(folder)
+                .Where(f => f.EndsWith(".cur", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".ani", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (files.Count == 0) return false;
+
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var chosen = new Dictionary<string, string>();
+            foreach (var (reg, keys) in CursorMap)
             {
-                { "Arrow", "arrow" }, { "Help", "help" }, { "AppStarting", "working" }, { "Wait", "busy" },
-                { "Crosshair", "cross" }, { "IBeam", "text" }, { "No", "unavailable" }, { "SizeNS", "vert" },
-                { "SizeWE", "horz" }, { "SizeNWSE", "dgn1" }, { "SizeNESW", "dgn2" }, { "SizeAll", "move" },
-                { "Hand", "link" }, { "UpArrow", "alternate" }
-            };
-            using var k = Registry.CurrentUser.CreateSubKey(@"Control Panel\Cursors");
-            for (int i = 0; i < map.GetLength(0); i++)
-            {
-                foreach (var ext in new[] { ".cur", ".ani" })
+                foreach (var key in keys)
                 {
-                    string f = Path.Combine(folder, map[i, 1] + ext);
-                    if (File.Exists(f)) { k.SetValue(map[i, 0], f); break; }
+                    string hit = files.FirstOrDefault(f =>
+                    {
+                        if (used.Contains(f)) return false;
+                        string n = Normalize(Path.GetFileNameWithoutExtension(f));
+                        return key.Length >= 4 ? n.Contains(key) : n == key;
+                    });
+                    if (hit != null) { chosen[reg] = hit; used.Add(hit); break; }
                 }
             }
+            if (!chosen.ContainsKey("Arrow")) return false;
+
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Control Panel\Cursors"))
+            {
+                foreach (var reg in AllCursorRegs)
+                    k.SetValue(reg, chosen.TryGetValue(reg, out var f) ? f : "", RegistryValueKind.ExpandString);
+                k.SetValue("", schemeName);
+                k.SetValue("Scheme Source", 1, RegistryValueKind.DWord);
+            }
+            using (var k = Registry.CurrentUser.CreateSubKey(@"Control Panel\Cursors\Schemes"))
+                k.SetValue(schemeName, string.Join(",", AllCursorRegs.Select(r => chosen.TryGetValue(r, out var f) ? f : "")), RegistryValueKind.ExpandString);
+
             Native.SystemParametersInfo(Native.SPI_SETCURSORS, 0, IntPtr.Zero, Native.SPIF_UPDATEINIFILE | Native.SPIF_SENDCHANGE);
             return true;
+        }
+
+        /// <summary>Con trỏ hiện tại có phải của MacLike không (để trả lại khi gỡ cài đặt).</summary>
+        public static bool UsingMacLikeCursors()
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(@"Control Panel\Cursors");
+            return (k?.GetValue("Arrow", "", RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? "")
+                .StartsWith(CursorsRoot, StringComparison.OrdinalIgnoreCase);
         }
 
         public static void ResetCursors()
         {
             using var k = Registry.CurrentUser.CreateSubKey(@"Control Panel\Cursors");
-            foreach (var n in new[] { "Arrow", "Help", "AppStarting", "Wait", "Crosshair", "IBeam", "No", "SizeNS",
-                         "SizeWE", "SizeNWSE", "SizeNESW", "SizeAll", "Hand", "UpArrow" })
-                k.SetValue(n, "");
+            foreach (var n in AllCursorRegs) k.SetValue(n, "", RegistryValueKind.ExpandString);
+            k.SetValue("", "Windows Default");
+            k.SetValue("Scheme Source", 2, RegistryValueKind.DWord);
             Native.SystemParametersInfo(Native.SPI_SETCURSORS, 0, IntPtr.Zero, Native.SPIF_UPDATEINIFILE | Native.SPIF_SENDCHANGE);
         }
 
@@ -133,8 +205,9 @@ namespace MacLike
         }
 
         /// <summary>Áp dụng "gói macOS" trọn bộ.</summary>
-        public static void ApplyMacPreset(string wallpaper)
+        public static void ApplyMacPreset(string wallpaper, bool dark = false)
         {
+            ApplyBundledCursors("macOS", "Regular");
             SetTransparency(true);
             SetAccentColor(0x00, 0x7A, 0xFF, false);
             SetSmoothFonts();

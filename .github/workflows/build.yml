@@ -26,6 +26,19 @@ jobs:
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
           -p:Version=${{ env.VERSION }} -o publish
 
+      - name: Tải bộ con trỏ macOS (ful1e5/apple_cursor, GPL-3.0)
+        shell: pwsh
+        run: |
+          $base = "https://github.com/ful1e5/apple_cursor/releases/download/v2.0.1"
+          New-Item -ItemType Directory publish/Cursors -Force | Out-Null
+          foreach ($n in "macOS", "macOS-White") {
+            Invoke-WebRequest "$base/$n-Windows.zip" -OutFile "$n.zip"
+            Expand-Archive "$n.zip" -DestinationPath "publish/Cursors/$n" -Force
+          }
+          Invoke-WebRequest "https://raw.githubusercontent.com/ful1e5/apple_cursor/main/LICENSE" -OutFile publish/Cursors/LICENSE.txt
+          "Bộ con trỏ: https://github.com/ful1e5/apple_cursor (GPL-3.0)" | Out-File publish/Cursors/NGUON.txt -Encoding utf8
+          Get-ChildItem publish/Cursors -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path publish/Cursors).Path.Length) }
+
       - name: Cài Inno Setup (nếu chưa có)
         shell: pwsh
         run: |

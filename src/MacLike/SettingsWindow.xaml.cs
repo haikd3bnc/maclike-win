@@ -47,8 +47,6 @@ namespace MacLike
             ChkHideTaskbar.IsChecked = C.HideWindowsTaskbar;
             ChkTransparency.IsChecked = true;
             ChkAnimations.IsChecked = true;
-            ChkLights.IsChecked = C.TrafficLights;
-            TxtLightsExclude.Text = string.Join(", ", C.TrafficLightsExclude ?? new System.Collections.Generic.List<string>());
         }
 
         private void Bind(CheckBox cb, Action<bool> apply)
@@ -85,13 +83,6 @@ namespace MacLike
             Bind(ChkHideTaskbar, v => { C.HideWindowsTaskbar = v; Config.Save(); });
             Bind(ChkTransparency, v => SystemTweaks.SetTransparency(v));
             Bind(ChkAnimations, v => SystemTweaks.SetWindowAnimations(v));
-            Bind(ChkLights, v => { C.TrafficLights = v; Config.Save(); });
-            TxtLightsExclude.LostFocus += (s, e) =>
-            {
-                C.TrafficLightsExclude = TxtLightsExclude.Text.Split(',', ';')
-                    .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
-                Config.Save(false);
-            };
         }
 
         private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -111,7 +102,7 @@ namespace MacLike
         {
             string wp = dark ? Path.Combine(App.AppDir, "Assets", "wallpaper-dark.jpg") : App.WallpaperPath;
             if (!File.Exists(wp)) wp = App.WallpaperPath;
-            SystemTweaks.ApplyMacPreset(wp);
+            SystemTweaks.ApplyMacPreset(wp, dark);
             SystemTweaks.SetDarkMode(dark);
             C.DarkMode = dark;
             C.HideWindowsTaskbar = true;
@@ -224,10 +215,18 @@ namespace MacLike
             using var dlg = new WinForms.FolderBrowserDialog { Description = "Chọn thư mục chứa bộ con trỏ (.cur/.ani)" };
             if (dlg.ShowDialog() == WinForms.DialogResult.OK)
                 if (!SystemTweaks.ApplyCursorFolder(dlg.SelectedPath))
-                    MessageBox.Show(this, "Không tìm thấy thư mục.", "MacLike");
+                    MessageBox.Show(this, "Không nhận ra file con trỏ nào (.cur/.ani) trong thư mục này.", "MacLike");
         }
 
         private void CursorReset_Click(object sender, RoutedEventArgs e) => SystemTweaks.ResetCursors();
+
+        private void MacCursor_Click(object sender, RoutedEventArgs e)
+        {
+            string style = (string)((ComboBoxItem)CmbCursorStyle.SelectedItem).Tag;
+            string size = (string)((ComboBoxItem)CmbCursorSize.SelectedItem).Tag;
+            if (!SystemTweaks.ApplyBundledCursors(style, size))
+                MessageBox.Show(this, "Không tìm thấy bộ con trỏ trong thư mục cài đặt. Hãy cài lại MacLike bản mới nhất.", "MacLike");
+        }
 
         private void Explorer_Click(object sender, RoutedEventArgs e) => SystemTweaks.RestartExplorer();
     }
