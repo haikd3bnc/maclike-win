@@ -16,7 +16,7 @@ namespace MacLike
     /// Khung xem trước cửa sổ (ảnh trực tiếp qua DWM thumbnail) hiện phía trên icon Dock.
     /// Dùng cửa sổ không "layered" vì DWM không vẽ thumbnail lên cửa sổ AllowsTransparency.
     /// </summary>
-    public class PreviewWindow : Window
+    internal class PreviewWindow : Window
     {
         // ---------- DWM ----------
         [StructLayout(LayoutKind.Sequential)]
