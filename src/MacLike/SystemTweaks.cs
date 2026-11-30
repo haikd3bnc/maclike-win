@@ -99,8 +99,8 @@ namespace MacLike
             ("No", new[] { "unavailable", "unavailiable", "notallowed", "no" }),
             ("SizeNS", new[] { "vert", "sizens", "ns" }),
             ("SizeWE", new[] { "horz", "horizontal", "sizewe", "ew" }),
-            ("SizeNWSE", new[] { "dgn1", "diagonal1", "nwse" }),
-            ("SizeNESW", new[] { "dgn2", "diagonal2", "nesw" }),
+            ("SizeNWSE", new[] { "dng1", "dgn1", "diagonal1", "nwse" }),
+            ("SizeNESW", new[] { "dng2", "dgn2", "diagonal2", "nesw" }),
             ("SizeAll", new[] { "move", "sizeall" }),
             ("UpArrow", new[] { "alternate", "uparrow", "up" }),
             ("Person", new[] { "person" }),
@@ -124,8 +124,14 @@ namespace MacLike
                 .Where(d => Directory.GetFiles(d).Any(f => f.EndsWith(".cur", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".ani", StringComparison.OrdinalIgnoreCase)))
                 .ToList();
             if (dirs.Count == 0) return false;
-            string pick = dirs.FirstOrDefault(d => Normalize(Path.GetFileName(d)) == Normalize(size))
-                          ?? dirs.FirstOrDefault(d => Normalize(Path.GetFileName(d)).Contains("regular"))
+            // Thư mục có dạng macOS-Regular-Windows / macOS-Large-Windows / macOS-Extra-Large-Windows
+            bool Match(string d, string sz)
+            {
+                string n = Normalize(Path.GetFileName(d)), k = Normalize(sz);
+                return n.Contains(k) && (k != "large" || !n.Contains("extralarge"));
+            }
+            string pick = dirs.FirstOrDefault(d => Match(d, size))
+                          ?? dirs.FirstOrDefault(d => Match(d, "Regular"))
                           ?? dirs.OrderByDescending(d => Directory.GetFiles(d).Length).First();
             return ApplyCursorFolder(pick, "MacLike " + style);
         }
