@@ -211,6 +211,13 @@
                     </Border>
                     <Border Style="{StaticResource Card}">
                         <StackPanel Margin="0,6">
+                            <CheckBox x:Name="ChkLights" Style="{StaticResource MacSwitch}" Margin="0" Content="Nút đỏ‑vàng‑xanh kiểu macOS trên cửa sổ đang dùng"/>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,8" Text="Đỏ = đóng, vàng = thu nhỏ, xanh = phóng to/khôi phục. Rê chuột vào để thấy ký hiệu. Nếu nút che mất nội dung của app nào, ghi tên file .exe của app đó vào ô dưới (mỗi tên cách nhau dấu phẩy, ví dụ: chrome.exe, Zalo.exe)."/>
+                            <TextBox x:Name="TxtLightsExclude" Padding="6,4" BorderBrush="#D2D2D7"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel Margin="0,6">
                             <TextBlock Text="Hình nền &amp; màu sắc" FontWeight="SemiBold" FontSize="14"/>
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
                                 <Button Style="{StaticResource MacButton}" Content="Hình nền kiểu macOS" Click="Wallpaper_Click"/>
@@ -233,7 +240,7 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel Margin="0,6">
                             <TextBlock Text="Khác" FontWeight="SemiBold" FontSize="14"/>
-                            <TextBlock Style="{StaticResource Hint}" Text="Nút đỏ‑vàng‑xanh trên thanh tiêu đề cửa sổ cần vá file hệ thống (uxtheme) nên MacLike không làm, để giữ máy an toàn. Nếu taskbar hiện lại sau khi Explorer bị lỗi, bấm Khởi động lại Explorer."/>
+                            <TextBlock Style="{StaticResource Hint}" Text="Nếu taskbar hiện lại sau khi Explorer bị lỗi, bấm Khởi động lại Explorer."/>
                             <StackPanel Orientation="Horizontal" Margin="0,6,0,4">
                                 <Button Style="{StaticResource MacButton}" Content="Khởi động lại Explorer" Click="Explorer_Click"/>
                             </StackPanel>

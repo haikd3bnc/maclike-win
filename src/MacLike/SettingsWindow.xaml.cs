@@ -47,6 +47,8 @@ namespace MacLike
             ChkHideTaskbar.IsChecked = C.HideWindowsTaskbar;
             ChkTransparency.IsChecked = true;
             ChkAnimations.IsChecked = true;
+            ChkLights.IsChecked = C.TrafficLights;
+            TxtLightsExclude.Text = string.Join(", ", C.TrafficLightsExclude ?? new System.Collections.Generic.List<string>());
         }
 
         private void Bind(CheckBox cb, Action<bool> apply)
@@ -83,6 +85,13 @@ namespace MacLike
             Bind(ChkHideTaskbar, v => { C.HideWindowsTaskbar = v; Config.Save(); });
             Bind(ChkTransparency, v => SystemTweaks.SetTransparency(v));
             Bind(ChkAnimations, v => SystemTweaks.SetWindowAnimations(v));
+            Bind(ChkLights, v => { C.TrafficLights = v; Config.Save(); });
+            TxtLightsExclude.LostFocus += (s, e) =>
+            {
+                C.TrafficLightsExclude = TxtLightsExclude.Text.Split(',', ';')
+                    .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
+                Config.Save(false);
+            };
         }
 
         private void Nav_Checked(object sender, RoutedEventArgs e)

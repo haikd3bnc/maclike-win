@@ -15,7 +15,7 @@ namespace MacLike
 {
     public partial class MenuBarWindow : Window
     {
-        public const double BarHeight = 26;
+        public const double BarHeight = 25;
 
         private readonly DispatcherTimer _fast = new() { Interval = TimeSpan.FromMilliseconds(400) };
         private readonly DispatcherTimer _slow = new() { Interval = TimeSpan.FromSeconds(5) };
@@ -131,18 +131,18 @@ namespace MacLike
                 int pct = (int)Math.Round(ps.BatteryLifePercent * 100);
                 bool charging = ps.PowerLineStatus == WinForms.PowerLineStatus.Online;
                 BatteryText.Text = pct + "%";
-                int lvl = Math.Clamp(pct / 10, 0, 10);
-                int code = charging
-                    ? (lvl == 10 ? 0xE83E : 0xE85A + lvl)
-                    : (lvl == 10 ? 0xE83F : 0xE850 + lvl);
-                BatteryIcon.Text = char.ConvertFromUtf32(code);
+                BatteryFill.Width = Math.Max(1.5, 20.0 * pct / 100);
+                BatteryFill.Background = !charging && pct <= 20
+                    ? new SolidColorBrush(Color.FromRgb(0xFF, 0x3B, 0x30))
+                    : charging ? new SolidColorBrush(Color.FromRgb(0x34, 0xC7, 0x59)) : Foreground;
+                BatteryBolt.Visibility = charging ? Visibility.Visible : Visibility.Collapsed;
                 BatteryButton.ToolTip = charging ? $"Đang sạc · {pct}%" : $"Pin còn {pct}%";
             }
 
             // Mạng
             Task.Run(() =>
             {
-                string glyph = ""; double opacity = 0.4; string tip = "Không có kết nối";
+                var vis = Visibility.Visible; double opacity = 0.35; string tip = "Không có kết nối";
                 try
                 {
                     var up = NetworkInterface.GetAllNetworkInterfaces()
@@ -152,11 +152,11 @@ namespace MacLike
                                     !n.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase))
                         .ToList();
                     var wifi = up.FirstOrDefault(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211);
-                    if (wifi != null) { glyph = ""; opacity = 1; tip = "Wi‑Fi: " + wifi.Name; }
-                    else if (up.Count > 0) { glyph = ""; opacity = 1; tip = "Ethernet: " + up[0].Name; }
+                    if (wifi != null) { opacity = 1; tip = "Wi‑Fi: " + wifi.Name; }
+                    else if (up.Count > 0) { vis = Visibility.Collapsed; } // cắm dây mạng: macOS không hiện icon
                 }
                 catch { }
-                Dispatcher.BeginInvoke(new Action(() => { WifiIcon.Text = glyph; WifiIcon.Opacity = opacity; WifiButton.ToolTip = tip; }));
+                Dispatcher.BeginInvoke(new Action(() => { WifiButton.Visibility = vis; WifiIcon.Opacity = opacity; WifiButton.ToolTip = tip; }));
             });
         }
 
@@ -268,6 +268,18 @@ namespace MacLike
             Sep(m);
             Item(m, "Tìm…", () => SendToApp(VK_CONTROL, 0x46), "Ctrl+F");
             Item(m, "Biểu tượng cảm xúc", () => SendToApp(VK_LWIN, 0xBE), "Win+.");
+            m.IsOpen = true;
+        }
+
+        private void ViewMenu_Click(object sender, RoutedEventArgs e)
+        {
+            var m = NewMenu((FrameworkElement)sender);
+            Item(m, "Phóng to nội dung", () => SendToApp(VK_CONTROL, 0xBB), "Ctrl +");
+            Item(m, "Thu nhỏ nội dung", () => SendToApp(VK_CONTROL, 0xBD), "Ctrl −");
+            Item(m, "Cỡ thật", () => SendToApp(VK_CONTROL, 0x30), "Ctrl 0");
+            Sep(m);
+            Item(m, "Làm mới", () => SendToApp(0x74), "F5");
+            Item(m, "Vào chế độ toàn màn hình", () => SendToApp(0x7A), "F11");
             m.IsOpen = true;
         }
 
