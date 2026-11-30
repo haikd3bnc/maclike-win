@@ -23,6 +23,7 @@ namespace MacLike
         public double DockMagnifyScale { get; set; } = 1.6;
         public bool DockAutoHide { get; set; } = false;
         public bool DockShowRunning { get; set; } = true;
+        public bool DockPreview { get; set; } = true;
         public List<DockItem> DockItems { get; set; }
 
         // Thanh menu

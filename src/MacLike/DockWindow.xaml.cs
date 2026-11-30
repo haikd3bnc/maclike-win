@@ -43,6 +43,13 @@ namespace MacLike
         private bool _fullscreen;
         private ContextMenu _openMenu;
 
+        // Xem trước cửa sổ khi rê chuột
+        private PreviewWindow _preview;
+        private Entry _hoverEntry;
+        private FrameworkElement _hoverHost;
+        private readonly DispatcherTimer _previewShowTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
+        private readonly DispatcherTimer _previewHideTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
+
         private int Size => Math.Clamp(Config.Current.DockIconSize, 28, 96);
         private double MaxScale => Config.Current.DockMagnify ? Math.Clamp(Config.Current.DockMagnifyScale, 1.0, 2.2) : 1.0;
         private const double ItemPad = 8;     // khoảng cách 2 bên mỗi icon
@@ -63,7 +70,14 @@ namespace MacLike
                 ApplyTheme();
                 Rebuild();
             };
-            Closed += (s, e) => { _appBar?.Unregister(); _refresh.Stop(); _autoHide.Stop(); };
+            Closed += (s, e) => { _appBar?.Unregister(); _refresh.Stop(); _autoHide.Stop(); _preview?.Close(); };
+
+            _previewShowTimer.Tick += (s, e) => { _previewShowTimer.Stop(); ShowPreview(); };
+            _previewHideTimer.Tick += (s, e) =>
+            {
+                _previewHideTimer.Stop();
+                if (_hoverEntry == null && _preview != null && !_preview.IsMouseOver) _preview.HidePreview();
+            };
 
             _refresh.Tick += (s, e) => RefreshRunning();
             _refresh.Start();
@@ -205,12 +219,16 @@ namespace MacLike
             {
                 Child = stack, Padding = new Thickness(ItemPad / 2, 0, ItemPad / 2, 0),
                 VerticalAlignment = VerticalAlignment.Bottom, Background = Brushes.Transparent,
-                ToolTip = new ToolTip { Content = e.Name, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, VerticalOffset = -6 }
             };
+            // Có khung xem trước thì không cần tooltip tên app (tránh chồng lên nhau)
+            if (!(Config.Current.DockPreview && e.Windows.Count > 0))
+                host.ToolTip = new ToolTip { Content = e.Name, Placement = System.Windows.Controls.Primitives.PlacementMode.Top, VerticalOffset = -6 };
             ToolTipService.SetInitialShowDelay(host, 0);
             ToolTipService.SetBetweenShowDelay(host, 0);
 
-            host.MouseLeftButtonUp += (s, a) => OnClick(e);
+            host.MouseLeftButtonUp += (s, a) => { _preview?.HidePreview(); _previewShowTimer.Stop(); OnClick(e); };
+            host.MouseEnter += (s, a) => OnItemEnter(e, host);
+            host.MouseLeave += (s, a) => OnItemLeave(e);
             host.MouseRightButtonUp += (s, a) => { ShowMenu(e, host); a.Handled = true; };
 
             e.Img = img;
@@ -263,6 +281,53 @@ namespace MacLike
         }
 
         // ================== Tương tác ==================
+
+        // ================== Xem trước cửa sổ ==================
+
+        private void OnItemEnter(Entry e, FrameworkElement host)
+        {
+            _previewHideTimer.Stop();
+            _hoverEntry = e;
+            _hoverHost = host;
+            if (!Config.Current.DockPreview || e.Windows.Count == 0 || e.IsTrash)
+            {
+                _previewShowTimer.Stop();
+                if (_preview?.IsVisible == true) _preview.HidePreview();
+                return;
+            }
+            // Khung đang mở (rê từ icon này sang icon khác) -> đổi ngay, không chờ
+            if (_preview?.IsVisible == true) { _previewShowTimer.Stop(); ShowPreview(); }
+            else _previewShowTimer.Start();
+        }
+
+        private void OnItemLeave(Entry e)
+        {
+            if (_hoverEntry == e) _hoverEntry = null;
+            _previewShowTimer.Stop();
+            _previewHideTimer.Start();
+        }
+
+        private void ShowPreview()
+        {
+            var e = _hoverEntry;
+            if (e == null || _hoverHost == null || e.Windows.Count == 0 || _openMenu?.IsOpen == true) return;
+            if (_preview?.IsVisible == true && Equals(_preview.CurrentKey, e.Match)) return;
+
+            if (_preview == null)
+            {
+                _preview = new PreviewWindow();
+                _preview.MouseEnter += (s, a) => _previewHideTimer.Stop();
+                _preview.MouseLeave += (s, a) => _previewHideTimer.Start();
+            }
+
+            // Toạ độ (DIP) điểm giữa icon và mép trên dock (đã tính phần icon phóng to)
+            if (!_hoverHost.IsLoaded || PresentationSource.FromVisual(_hoverHost) == null) return; // icon vừa được dựng lại
+            double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            Point hostPx = _hoverHost.PointToScreen(new Point(_hoverHost.ActualWidth / 2, 0));
+            Point bgPx = DockBg.PointToScreen(new Point(0, 0));
+            double anchorY = bgPx.Y / scale - Size * (MaxScale - 1) - 12;
+            _preview.ShowFor(e.Match, e.Name, e.Windows, new Point(hostPx.X / scale, anchorY));
+        }
 
         private void OnClick(Entry e)
         {
@@ -411,7 +476,7 @@ namespace MacLike
 
         private bool ContextMenuOpen()
         {
-            return _openMenu?.IsOpen == true || Mouse.Captured != null;
+            return _openMenu?.IsOpen == true || Mouse.Captured != null || _preview?.IsVisible == true;
         }
 
         private void ShowDock()

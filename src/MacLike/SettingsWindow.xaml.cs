@@ -31,6 +31,7 @@ namespace MacLike
             ChkDockAutoHide.IsChecked = C.DockAutoHide;
             ChkDockRunning.IsChecked = C.DockShowRunning;
             ChkDockMagnify.IsChecked = C.DockMagnify;
+            ChkDockPreview.IsChecked = C.DockPreview;
             SldSize.Value = C.DockIconSize;
             SldMagnify.Value = C.DockMagnifyScale;
             RefreshPins();
@@ -63,6 +64,7 @@ namespace MacLike
             Bind(ChkDockAutoHide, v => { C.DockAutoHide = v; Config.Save(); });
             Bind(ChkDockRunning, v => { C.DockShowRunning = v; Config.Save(); });
             Bind(ChkDockMagnify, v => { C.DockMagnify = v; Config.Save(); });
+            Bind(ChkDockPreview, v => { C.DockPreview = v; Config.Save(); });
             SldSize.ValueChanged += (s, e) => { if (_loading) return; C.DockIconSize = (int)SldSize.Value; Config.Save(); };
             SldMagnify.ValueChanged += (s, e) => { if (_loading) return; C.DockMagnifyScale = Math.Round(SldMagnify.Value, 1); Config.Save(); };
 

@@ -129,6 +129,7 @@
                             <CheckBox x:Name="ChkDockAutoHide" Style="{StaticResource MacSwitch}" Content="Tự động ẩn và hiện Dock"/>
                             <CheckBox x:Name="ChkDockRunning" Style="{StaticResource MacSwitch}" Content="Hiện các ứng dụng đang mở (chưa ghim)"/>
                             <CheckBox x:Name="ChkDockMagnify" Style="{StaticResource MacSwitch}" Content="Phóng to khi rê chuột"/>
+                            <CheckBox x:Name="ChkDockPreview" Style="{StaticResource MacSwitch}" Content="Xem trước cửa sổ khi rê chuột vào icon"/>
                         </StackPanel>
                     </Border>
                     <Border Style="{StaticResource Card}">
