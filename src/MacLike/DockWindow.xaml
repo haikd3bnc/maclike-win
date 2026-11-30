@@ -1,0 +1,22 @@
+<Window x:Class="MacLike.DockWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MacLike Dock" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" ShowActivated="False"
+        AllowDrop="True" FontFamily="{StaticResource UiFont}">
+    <Grid x:Name="Root" Background="Transparent">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="SlideTransform"/>
+        </Grid.RenderTransform>
+        <!-- Nền dock -->
+        <Border x:Name="DockBg" VerticalAlignment="Bottom" HorizontalAlignment="Center" CornerRadius="18"
+                BorderThickness="0.5" Margin="0,0,0,6">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="20" ShadowDepth="2" Opacity="0.25"/>
+            </Border.Effect>
+        </Border>
+        <!-- Các biểu tượng -->
+        <StackPanel x:Name="IconsPanel" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                    Margin="0,0,0,10" Background="Transparent"/>
+    </Grid>
+</Window>

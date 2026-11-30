@@ -1,0 +1,65 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish (self-contained, không cần cài .NET)
+        run: >
+          dotnet publish src/MacLike/MacLike.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:Version=${{ env.VERSION }} -o publish
+
+      - name: Cài Inno Setup (nếu chưa có)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+
+      - name: Tạo bộ cài MacLikeSetup.exe
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=${env:VERSION}" "/DPublishDir=..\publish" installer\MacLike.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Đóng gói bản portable
+        shell: pwsh
+        run: Compress-Archive -Path publish\* -DestinationPath dist\MacLike-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MacLike-${{ env.VERSION }}
+          path: dist/*
+
+      - name: Phát hành lên GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: MacLike ${{ env.VERSION }}
+          make_latest: true
+          body: |
+            **Tải `MacLikeSetup.exe` bên dưới rồi chạy để cài.**
+
+            - Không cần quyền admin, không cần cài .NET.
+            - Lần đầu Windows SmartScreen có thể cảnh báo vì file chưa ký số → bấm *More info* → *Run anyway*.
+            - Phím tắt Spotlight: **Alt+Space**. Chuột phải biểu tượng ở khay hệ thống để mở Cài đặt hoặc thoát.
+          files: |
+            dist/MacLikeSetup.exe
+            dist/MacLike-portable.zip
